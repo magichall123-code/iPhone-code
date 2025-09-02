@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>iPhone Code</title>
+
+<link rel="manifest" href="manifest.json">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Code">
+
+<link rel="apple-touch-icon" href="icon.png">
+
+<style>
+:root{ --safe-bottom: env(safe-area-inset-bottom); }
+*{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+html,body{ height:100%; margin:0; }
+body{
+  margin:0;
+  height:100%;
+  background: #000;
+  color:#fff;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  -webkit-user-select:none; user-select:none;
+  display:flex; align-items:center; justify-content:center;
+}
+
+.lock{
+  position:relative;
+  width:100%;
+  height:100%;
+  background-image: url('wallpaper.png');
+  background-size: cover;
+  background-position: center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  padding-top: 14vh;
+  text-shadow: 0 1px 2px rgba(0,0,0,.5);
+}
+
+/* Time + date */
+.clock{
+  font-size: 88px;
+  font-weight: 300;
+  line-height: .95;
+  letter-spacing: 0;
+}
+.date{
+  margin-top: 6px;
+  font-size: 18px;
+  opacity:.95;
+}
+
+/* Hint text */
+.hint{
+  margin-top: 18px;
+  font-size: 18px;
+  opacity:.95;
+}
+
+/* Passcode dots */
+.dots{
+  display:flex;
+  gap:14px;
+  margin: 10px 0 24px;
+}
+.dot{
+  width:12px; height:12px;
+  border-radius:50%;
+  background: rgba(255,255,255,.22);
+  box-shadow: 0 0 0 2px rgba(0,0,0,.25);
+  transition: background .12s ease;
+}
+.dot.filled{ background: rgba(255,255,255,.9); }
+
+/* Keypad */
+.keypad{
+  margin-top: 8vh;
+  display:grid;
+  grid-template-columns: repeat(3, 88px);
+  gap:16px;
+  align-items:center; justify-items:center;
+  touch-action: manipulation;
+}
+.key{
+  position: relative;
+  width:88px; height:88px;
+  border-radius:50%;
+  background: rgba(255,255,255,.14);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.18);
+  color:#fff; font-size:26px; font-weight:500;
+  display:flex; align-items:center; justify-content:center;
+  transition: transform .06s ease, background .08s ease, box-shadow .08s ease;
+  box-shadow: inset 0 0 0 0 rgba(255,255,255,0);
+}
+.key:active{ transform: scale(.98); }
+/* "Lumière" à l'appui */
+.key.lit{
+  background: rgba(255,255,255,.22);
+  box-shadow: 0 0 18px rgba(255,255,255,.28), inset 0 0 10px rgba(255,255,255,.25);
+}
+
+/* Ripple visuel */
+.key .ripple{
+  position:absolute; border-radius:50%;
+  left:50%; top:50%; width:10px; height:10px;
+  transform: translate(-50%,-50%);
+  background: rgba(255,255,255,.35);
+  opacity: .7;
+  pointer-events:none;
+  animation: ripple .25s ease-out forwards;
+}
+@keyframes ripple{
+  from { width: 10px; height: 10px; opacity:.65; }
+  to { width: 120px; height: 120px; opacity: 0; }
+}
+
+/* Home indicator */
+.home{
+  position:absolute;
+  bottom: calc(8px + var(--safe-bottom));
+  left:50%; transform:translateX(-50%);
+  width:120px; height:5px; border-radius:3px;
+  background: rgba(255,255,255,.8);
+  box-shadow: 0 0 6px rgba(0,0,0,.4);
+}
+
+/* Fake status capsule (time top-left like iOS) */
+.status-time{
+  position: fixed;
+  top: calc(6px + env(safe-area-inset-top));
+  left: 14px;
+  background: rgba(0,0,0,.35);
+  padding:6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  letter-spacing: .2px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+</style>
+</head>
+<body>
+
+<div class="status-time" id="statusTime">16:42</div>
+
+<div class="lock">
+  <div class="clock" id="clock">16:42</div>
+  <div class="date" id="date">mardi 2 septembre</div>
+  <div class="hint">Entrez le code</div>
+  <div class="dots">
+    <div class="dot" id="d1"></div>
+    <div class="dot" id="d2"></div>
+    <div class="dot" id="d3"></div>
+    <div class="dot" id="d4"></div>
+  </div>
+
+  <div class="keypad" id="keypad">
+    <button class="key" data-num="1">1</button><button class="key" data-num="2">2</button><button class="key" data-num="3">3</button>
+    <button class="key" data-num="4">4</button><button class="key" data-num="5">5</button><button class="key" data-num="6">6</button>
+    <button class="key" data-num="7">7</button><button class="key" data-num="8">8</button><button class="key" data-num="9">9</button>
+    <div style="width:88px"></div><button class="key" data-num="0">0</button><div style="width:88px"></div>
+  </div>
+
+  <div class="home"></div>
+</div>
+
+<script>
+let pass = '';
+const dots = [...document.querySelectorAll('.dot')];
+
+function updateUI(){
+  const now = new Date();
+  const h = now.getHours().toString().padStart(2,'0');
+  const m = now.getMinutes().toString().padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}`;
+  document.getElementById('statusTime').textContent = `${h}:${m}`;
+  const opts = { weekday:'long', day:'numeric', month:'long' };
+  const date = now.toLocaleDateString('fr-FR', opts);
+  document.getElementById('date').textContent = date;
+}
+setInterval(updateUI, 1000); updateUI();
+
+// WebAudio 'click'
+let audioCtx;
+function clickSound(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(420, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.06, t + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.07);
+  }catch(e){ /* ignore */ }
+}
+
+// Haptics
+function haptic(){
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+
+// Light + ripple
+function lightKey(el){
+  el.classList.add('lit');
+  const r = document.createElement('div');
+  r.className = 'ripple';
+  el.appendChild(r);
+  setTimeout(()=>{
+    el.classList.remove('lit');
+    r.remove();
+  }, 160);
+}
+
+// Update dots
+function updateDots(){
+  dots.forEach((d, i)=>{
+    if(i < pass.length) d.classList.add('filled'); else d.classList.remove('filled');
+  });
+}
+
+// Handle press
+function press(num, el){
+  clickSound();
+  haptic();
+  lightKey(el);
+  if(pass.length < 4){
+    pass += num;
+    updateDots();
+  } else {
+    // petite animation reset
+    pass='';
+    updateDots();
+  }
+}
+
+// Bind events
+document.getElementById('keypad').addEventListener('touchstart', (e)=>{
+  const btn = e.target.closest('.key');
+  if(!btn) return;
+  e.preventDefault();
+  press(btn.dataset.num, btn);
+}, {passive:false});
+
+document.getElementById('keypad').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.key');
+  if(!btn) return;
+  press(btn.dataset.num, btn);
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+</script>
+
+</body>
+</html>
